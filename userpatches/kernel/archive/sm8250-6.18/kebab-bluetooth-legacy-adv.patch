@@ -1,0 +1,35 @@
+From: Muse <noreply@muse.dev>
+Subject: [PATCH] Bluetooth: force legacy advertising (QCA6390 ext adv broken)
+
+On the OnePlus 8T (kebab, QCA6390) extended advertising enables
+successfully at HCI level but never goes on air; BlueZ registers an
+advertisement, the phone never sees it, and dmesg fills with
+"Opcode 0x2036/0x2039 failed: -16". Legacy advertising transmits
+fine. Force ext_adv_capable() to 0 so the stack uses the legacy
+advertising command set and BlueZ advertising actually works
+(verified 2026-12-14: BLE pairing completes with this patch,
+never without it).
+
+Global rather than a QCA6390 quirk on purpose: this tree only
+builds for kebab. Retire when upstream QCA6390 ext adv works or
+when a proper quirk lands.
+---
+ include/net/bluetooth/hci_core.h | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/include/net/bluetooth/hci_core.h b/include/net/bluetooth/hci_core.h
+--- a/include/net/bluetooth/hci_core.h
++++ b/include/net/bluetooth/hci_core.h
+@@ -2019,7 +2019,11 @@
+ #define use_ext_conn(dev) (((dev)->commands[37] & 0x80) && \
+ 	!hci_test_quirk((dev), HCI_QUIRK_BROKEN_EXT_CREATE_CONN))
+ /* Extended advertising support */
+-#define ext_adv_capable(dev) (((dev)->le_features[1] & HCI_LE_EXT_ADV))
++/* Local hack (OnePlus 8T / QCA6390): extended advertising enables at
++ * HCI level but never goes on air on this controller; force the legacy
++ * advertising command set so BlueZ advertising actually transmits.
++ */
++#define ext_adv_capable(dev) (0)
+ 
+ /* Maximum advertising length */
+ #define max_adv_len(dev) \
