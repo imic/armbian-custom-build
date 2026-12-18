@@ -1,0 +1,20 @@
+regulator: mp2650-otg: report measured VBUS ramp as enable_time
+
+VBUS ramp on this board measures 550 ms to 1.1 s into a light
+load; a hub with downstream devices settles slower. The Type-C
+port driver polls the PMIC vSafe5V bit for only 250 ms after
+regulator_enable returns. Report 3 s so the rail is up and
+settled before that poll starts. Measured on the previous
+mp2650-charger driver; upstream 0091 reports 20 ms.
+
+--- a/drivers/regulator/mp2650-otg-regulator.c
++++ b/drivers/regulator/mp2650-otg-regulator.c
+@@ -424,7 +424,7 @@ static const struct regulator_desc mp2650_otg_desc = {
+ 	.owner = THIS_MODULE,
+ 	.fixed_uV = 5000000,	/* 4.75 V base + 250 mV REG06 default */
+ 	.n_voltages = 1,
+-	.enable_time = 20000,
++	.enable_time = 3000000,
+ };
+ 
+ static enum power_supply_property mp2650_props[] = {

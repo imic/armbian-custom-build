@@ -21,11 +21,9 @@ verified on the running device:
   never enumerates (no WiFi; found on the run-#6 image, 2026-11-06).
   The PHY runs on its direct vdda supplies, as in the reference tree
 - Panel: MDSS/DSI + Samsung AMB655X panel, panel AVDD fixed
-  regulator, panel pinctrl states, dispcc and GPU enabled (zap
+  regulator, panel pinctrl states, dispcc enabled
   firmware path set)
-- USB: USB3 unlocked (QMP PHY, OTG role switch, Type-C connector
   with fixed 5V/3A dual-role PDOs, PM8150B Type-C enabled)
-- PON: mode-bootloader / mode-recovery for reboot-to-mode support
 - PM8150B charger + VBUS regulator enabled; battery monitoring
 - Haptics enabled with boost GPIO and 150 Hz play rate
 
@@ -37,6 +35,11 @@ remaining. The BT-enable pwrseq delta was
 compiled and DTB-diffed on 2026-11-06 (delta limited to the hog
 gpios/line-name and the PMU bt-enable-gpios/pinctrl).
 
+
+GPU (0094), USB3/Type-C (0092) and reboot modes (0096) come from the
+upstream kebab series; those hunks were dropped from this patch
+2026-12-19. PM8150B SMB5 charger stays disabled per upstream 0090
+(user ruling 2026-12-19); AICL patch retired with it.
 --- a/arch/arm64/boot/dts/qcom/sm8250-oneplus-kebab.dts
 +++ b/arch/arm64/boot/dts/qcom/sm8250-oneplus-kebab.dts
 @@ -192,21 +192,56 @@
@@ -112,19 +115,6 @@ gpios/line-name and the PMU bt-enable-gpios/pinctrl).
  };
  
  &gmu {
-@@ -542,7 +577,11 @@
- };
- 
- &gpu {
--	status = "disabled";
-+	status = "okay";
-+
-+	zap-shader {
-+		firmware-name = "qcom/sm8250/OnePlus/a650_zap.mbn";
-+	};
- };
- 
- &i2c1 {
 @@ -555,8 +594,8 @@
          interrupt-parent = <&tlmm>;
          interrupts = <0x6f IRQ_TYPE_LEVEL_HIGH>;
@@ -205,48 +195,7 @@ gpios/line-name and the PMU bt-enable-gpios/pinctrl).
  	};
  };
  
-@@ -783,17 +856,33 @@
- };
- 
- &usb_1 {
--	/* USB 2.0 only */
--	qcom,select-utmi-as-pipe-clk;
- 	status = "okay";
- };
- 
- &usb_1_dwc3 {
--	dr_mode = "peripheral";
--	maximum-speed = "high-speed";
--	/* Remove USB3 phy */
--	phys = <&usb_1_hsphy>;
--	phy-names = "usb2-phy";
-+	dr_mode = "otg";
-+	phys = <&usb_1_hsphy>, <&usb_1_qmpphy 0>;
-+	phy-names = "usb2-phy", "usb3-phy";
-+	usb-role-switch;
-+
-+	ports {
-+		#address-cells = <1>;
-+		#size-cells = <0>;
-+
-+		port@0 {
-+			reg = <0>;
-+
-+			usb_1_dwc3_ep: endpoint {
-+				remote-endpoint = <&pm8150b_typec_ep>;
-+			};
-+		};
-+	};
-+};
-+
-+&usb_1_qmpphy {
-+	vdda-phy-supply = <&vreg_l9a_1p2>;
-+	vdda-pll-supply = <&vreg_l18a_0p92>;
-+	status = "okay";
- };
- 
- &usb_1_hsphy {
-@@ -830,3 +919,91 @@
+@@ -830,3 +919,46 @@
  	firmware-name = "postmarketos/venus.mbn";
  	status = "okay";
  };
@@ -285,51 +234,6 @@ gpios/line-name and the PMU bt-enable-gpios/pinctrl).
 +
 +&mdss_dsi0_phy {
 +	vdds-supply = <&vreg_l5a_0p88>;
-+	status = "okay";
-+};
-+
-+&pm8150b_typec {
-+	vdd-pdphy-supply = <&vreg_l2a_3p1>;
-+	status = "okay";
-+
-+	connector {
-+		compatible = "usb-c-connector";
-+		op-sink-microwatt = <10000000>;
-+		power-role = "dual";
-+		data-role = "dual";
-+		self-powered;
-+		/* PDO_FIXED 5V 3A, dual-role power + data swap capable */
-+		source-pdos = <0x2601912c>;
-+		sink-pdos = <0x2601912c>;
-+
-+		ports {
-+			#address-cells = <1>;
-+			#size-cells = <0>;
-+
-+			port@0 {
-+				reg = <0>;
-+
-+				pm8150b_typec_ep: endpoint {
-+					remote-endpoint = <&usb_1_dwc3_ep>;
-+				};
-+			};
-+		};
-+	};
-+};
-+
-+&pon {
-+	mode-bootloader = <2>;
-+	mode-recovery = <1>;
-+};
-+
-+&pm8150b_charger {
-+	monitored-battery = <&battery>;
-+	status = "okay";
-+};
-+
-+&pm8150b_vbus {
-+	regulator-min-microamp = <500000>;
-+	regulator-max-microamp = <3000000>;
 +	status = "okay";
 +};
 +
